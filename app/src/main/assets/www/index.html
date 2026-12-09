@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Nova — on your phone</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0a0a0f; color: #eee; font-family: system-ui, -apple-system, sans-serif; }
+  #app { max-width: 640px; margin: 0 auto; padding: 0 12px calc(86px + env(safe-area-inset-bottom, 0px)); }
+  #topBar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 12px 4px; background: rgba(10,10,15,.92); border-bottom: 1px solid rgba(255,255,255,.08); }
+  #avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#ffd60a,#ff5e62); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  #title { font-weight: 800; font-size: 16px; }
+  #status { font-size: 12px; color: #8f8; }
+  .spacer { flex: 1; }
+  #topBar button { border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08); color: #fff; border-radius: 999px; padding: 10px 12px; min-height: 44px; font-size: 14px; }
+  #topBar button.on { background: #ffd60a; color: #111; border-color: #ffd60a; }
+  #chat { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px; min-height: 40vh; }
+  .b { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
+  .u { align-self: flex-end; background: #ffd60a; color: #111; border-bottom-right-radius: 4px; }
+  .a { align-self: flex-start; background: #1c1c26; border: 1px solid rgba(255,255,255,.08); border-bottom-left-radius: 4px; }
+  .typing::after { content: "●●●"; animation: bl 1s infinite; letter-spacing: 2px; font-size: 12px; }
+  @keyframes bl { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
+  @keyframes pu { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  .b img { max-width: 100%; border-radius: 12px; display: block; margin-top: 8px; }
+  #chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px 2px; }
+  #chips button { flex: 0 0 auto; border: 1px solid rgba(255,255,255,.14); background: #16161f; color: #fff; border-radius: 999px; padding: 10px 14px; min-height: 44px; font-size: 13px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #0c0c12; border-top: 1px solid rgba(255,255,255,.1); padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px; }
+  #row { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  #micBtn, #clipBtn, #setBtn { width: 48px; height: 48px; border-radius: 50%; border: 0; font-size: 22px; background: rgba(255,255,255,.12); color: #fff; flex: 0 0 auto; }
+  #micBtn.rec { background: #ff3b30; animation: pu 1s infinite; }
+  #msg { flex: 1; min-height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.15); background: #1c1c26; color: #fff; padding: 0 16px; font-size: 16px; min-width: 0; }
+  #send { min-height: 48px; border-radius: 24px; border: 0; background: #ffd60a; color: #111; font-weight: 800; padding: 0 20px; font-size: 15px; }
+  #panel { display: none; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px; margin: 10px 2px; font-size: 13px; background: #14141c; }
+  #panel.show { display: block; }
+  #panel input, #panel select { width: 100%; margin: 4px 0 10px 0; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: #1c1c26; color: #fff; font-size: 14px; }
+  #panel label { color: #aaa; }
+  .codeblock { background: #000; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; margin: 8px 0; overflow: hidden; }
+  .codeblock .chead { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(255,255,255,.06); font-size: 12px; color: #ffd60a; }
+  .codeblock .chead .sp { flex: 1; }
+  .codeblock .chead button { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #fff; border-radius: 8px; padding: 6px 10px; min-height: 36px; font-size: 12px; }
+  .codeblock pre { margin: 0; padding: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; }
+  .codeblock code { font-family: ui-monospace, monospace; white-space: pre; }
+  #devDrawer { display: none; border: 1px solid rgba(255,214,10,.35); border-radius: 14px; padding: 12px; margin: 10px 2px; font-size: 13px; background: #14141c; }
+  #devDrawer.show { display: block; }
+  #fileList { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  #fileList button { border: 1px solid rgba(255,255,255,.15); background: #1c1c26; color: #fff; border-radius: 8px; padding: 8px 10px; min-height: 40px; font-size: 12px; }
+  #fileList button.sel { border-color: #ffd60a; color: #ffd60a; }
+  #fileEdit { width: 100%; min-height: 160px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: #000; color: #d6ffb0; font-family: ui-monospace, monospace; font-size: 12.5px; padding: 10px; }
+  #devRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #devRow button { border: 0; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-size: 13px; font-weight: 700; }
+  #previewFrame { width: 100%; height: 300px; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; background: #fff; margin-top: 8px; display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topBar">
+    <div id="avatar">🤖</div>
+    <div><div id="title">Nova — on your phone</div><div id="status">● ready</div></div>
+    <div class="spacer"></div>
+    <button id="devBtn" title="developer files">&lt;/&gt;</button>
+    <button id="voiceBtn" title="spoken replies">🔊</button>
+    <button id="setBtn" title="AI settings">⚙️</button>
+  </div>
+  <div id="devDrawer">
+    <b>&lt;/&gt; Developer files</b> <span style="color:#888;">— code Nova writes can be saved here, edited, previewed, downloaded.</span>
+    <div id="fileList"></div>
+    <textarea id="fileEdit" placeholder="Pick a file above, or tap + New…"></textarea>
+    <div id="devRow">
+      <button id="fileNewBtn" style="background:rgba(255,255,255,.12);color:#fff;">+ New</button>
+      <button id="fileSaveBtn" style="background:#ffd60a;color:#111;">Save</button>
+      <button id="filePrevBtn" style="background:rgba(255,255,255,.12);color:#fff;">Preview</button>
+      <button id="fileDlBtn" style="background:rgba(255,255,255,.12);color:#fff;">Download</button>
+      <button id="fileDelBtn" style="background:rgba(255,59,48,.25);color:#fff;">Delete</button>
+    </div>
+    <iframe id="previewFrame" title="preview" sandbox="allow-scripts"></iframe>
+  </div>
+  <div id="panel">
+    <label>Brain (works without Perchance):</label>
+    <select id="modeSel">
+      <option value="free">Free shared brain (no key, slower)</option>
+      <option value="custom">My own API key (fast, private)</option>
+    </select>
+    <div id="keyBox" style="display:none;">
+      <label>OpenAI-compatible endpoint (e.g. Gemini/OpenAI/OpenRouter chat-completions URL):</label>
+      <input id="endpointInput" placeholder="https://..." />
+      <label>API key (stays on your phone):</label>
+      <input id="keyInput" type="password" placeholder="paste key" />
+      <label>Model name:</label>
+      <input id="modelInput" placeholder="e.g. gemini-2.0-flash" />
+    </div>
+    <div style="color:#888;">Get a free key: Google AI Studio (Gemini) or OpenRouter. Images + Wikipedia work with no key.</div>
+  </div>
+  <div id="chat"></div>
+  <div id="chips">
+    <button data-cmd="What time is it?">🕒 Time</button>
+    <button data-cmd="draw a cute robot">🎨 Draw</button>
+    <button data-cmd="look up Albert Einstein on wikipedia">🔍 Wiki</button>
+    <button data-cmd="write a small to-do web app" type="button">💻 Code</button>
+    <button data-cmd="show my notes">📝 Notes</button>
+    <button data-cmd="What is my battery level?">🔋 Battery</button>
+    <button id="clearBtn">🧹 Clear</button>
+  </div>
+</div>
+<div id="bar"><div id="row">
+  <button id="clipBtn" title="ask about a photo">📎</button>
+  <button id="micBtn" title="voice input">🎤</button>
+  <input id="msg" type="text" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send" />
+  <button id="send">Send</button>
+</div></div>
+<input id="photo" type="file" accept="image/*" style="display:none;" />
+<script>
+(function() {
+  "use strict";
+  var chat = document.getElementById('chat');
+  var msg = document.getElementById('msg');
+  var statusEl = document.getElementById('status');
+  var store = {
+    get: function(k, d) { try { var v = localStorage.getItem('nova_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function(k, v) { try { localStorage.setItem('nova_' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var history = store.get('history', []);
+  var owner = store.get('name', '');
+  var voiceOn = store.get('voice', false);
+  var voiceBtn = document.getElementById('voiceBtn');
+  function paintVoice() { voiceBtn.classList.toggle('on', voiceOn); voiceBtn.textContent = voiceOn ? '🔊' : '🔇'; }
+  paintVoice();
+  voiceBtn.onclick = function() { voiceOn = !voiceOn; store.set('voice', voiceOn); paintVoice(); if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel(); };
+  var modeSel = document.getElementById('modeSel'), keyBox = document.getElementById('keyBox');
+  var endpointInput = document.getElementById('endpointInput'), keyInput = document.getElementById('keyInput'), modelInput = document.getElementById('modelInput');
+  modeSel.value = store.get('mode', 'free');
+  endpointInput.value = store.get('endpoint', ''); keyInput.value = store.get('key', ''); modelInput.value = store.get('model', '');
+  function paintMode() { keyBox.style.display = modeSel.value === 'custom' ? 'block' : 'none'; }
+  paintMode();
+  document.getElementById('setBtn').onclick = function() { document.getElementById('panel').classList.toggle('show'); };
+  modeSel.onchange = function() { store.set('mode', modeSel.value); paintMode(); };
+  endpointInput.onchange = function() { store.set('endpoint', endpointInput.value.trim()); };
+  keyInput.onchange = function() { store.set('key', keyInput.value.trim()); };
+  modelInput.onchange = function() { store.set('model', modelInput.value.trim()); };
+  function say(t) { var d = document.createElement('div'); d.className = 'b a'; d.textContent = t; chat.appendChild(d); window.scrollTo(0, 999999); return d; }
+  function you(t) { var d = document.createElement('div'); d.className = 'b u'; d.textContent = t; chat.appendChild(d); window.scrollTo(0, 999999); return d; }
+  function speak(t) { if (!voiceOn || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t.slice(0, 220))); } catch (e) {} }
+  function status(s) { statusEl.textContent = '● ' + s; }
+  function esc(h) { return h.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var __codeStore = {};
+  function renderBot(div, text) {
+    div.innerHTML = '';
+    var parts = String(text).split(/```/);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        var span = document.createElement('span');
+        span.textContent = parts[i];
+        div.appendChild(span);
+      } else {
+        var chunk = parts[i];
+        var nl = chunk.indexOf('\n');
+        var lang = nl > -1 ? chunk.slice(0, nl).trim() : '';
+        var code = nl > -1 ? chunk.slice(nl + 1) : chunk;
+        var id = 'c' + Date.now().toString(36) + i;
+        __codeStore[id] = { lang: lang, code: code.replace(/\n$/, '') };
+        var box = document.createElement('div');
+        box.className = 'codeblock';
+        box.innerHTML = '<div class="chead"><span>' + esc(lang || 'code') + '</span><span class="sp"></span><button data-act="copy" data-id="' + id + '">Copy</button><button data-act="save" data-id="' + id + '">Save</button></div><pre><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>';
+        div.appendChild(box);
+      }
+    }
+    window.scrollTo(0, 999999);
+  }
+  chat.addEventListener('click', function(e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    var item = __codeStore[b.dataset.id];
+    if (!item) return;
+    if (b.dataset.act === 'copy') {
+      (navigator.clipboard ? navigator.clipboard.writeText(item.code) : Promise.reject()).then(function() { b.textContent = 'Copied!'; }, function() {
+        var ta = document.createElement('textarea'); ta.value = item.code; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); b.textContent = 'Copied!'; } catch (err) { b.textContent = 'Copy failed'; }
+        document.body.removeChild(ta);
+      });
+      setTimeout(function() { b.textContent = 'Copy'; }, 1500);
+    } else if (b.dataset.act === 'save') {
+      var ext = /python|^py$/.test(item.lang) ? 'py' : /^(js|javascript)$/.test(item.lang) ? 'js' : /^html?$/.test(item.lang) ? 'html' : /^css$/.test(item.lang) ? 'css' : 'txt';
+      var name = prompt('Save as filename:', 'snippet.' + ext);
+      if (name) { saveFile(name, item.code); paintFiles(name); openDrawer(); b.textContent = 'Saved!'; setTimeout(function() { b.textContent = 'Save'; }, 1500); }
+    }
+  });
+  function allFiles() { return store.get('files', {}); }
+  function saveFile(name, content) { var f = allFiles(); f[name] = content; store.set('files', f); }
+  var curFile = null;
+  var fileList = document.getElementById('fileList'), fileEdit = document.getElementById('fileEdit'), previewFrame = document.getElementById('previewFrame');
+  function paintFiles(sel) {
+    var f = allFiles(), names = Object.keys(f);
+    fileList.innerHTML = '';
+    curFile = sel && f[sel] != null ? sel : (names.indexOf(curFile) > -1 ? curFile : names[0] || null);
+    names.forEach(function(n) {
+      var b = document.createElement('button');
+      b.textContent = n; if (n === curFile) b.className = 'sel';
+      b.onclick = function() { curFile = n; fileEdit.value = f[n]; paintFiles(n); previewFrame.style.display = 'none'; };
+      fileList.appendChild(b);
+    });
+    fileEdit.value = curFile ? f[curFile] : '';
+    if (!names.length) fileEdit.value = '';
+  }
+  function openDrawer() { document.getElementById('devDrawer').classList.add('show'); paintFiles(curFile); }
+  document.getElementById('devBtn').onclick = function() { var d = document.getElementById('devDrawer'); d.classList.toggle('show'); if (d.classList.contains('show')) paintFiles(curFile); };
+  document.getElementById('fileNewBtn').onclick = function() { var n = prompt('New filename:', 'app.html'); if (n) { saveFile(n, n.slice(-5) === '.html' ? '<!DOCTYPE html>\n<html>\n<body>\n<h1>Hello</h1>\n</body>\n</html>' : ''); paintFiles(n); } };
+  document.getElementById('fileSaveBtn').onclick = function() { if (!curFile) { alert('Tap + New first.'); return; } saveFile(curFile, fileEdit.value); paintFiles(curFile); };
+  document.getElementById('fileDlBtn').onclick = function() {
+    if (!curFile) return;
+    var blob = new Blob([fileEdit.value], { type: 'text/plain' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = curFile; a.click();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+  };
+  document.getElementById('fileDelBtn').onclick = function() {
+    if (!curFile || !confirm('Delete ' + curFile + '?')) return;
+    var f = allFiles(); delete f[curFile]; store.set('files', f); curFile = null; paintFiles(null); previewFrame.style.display = 'none';
+  };
+  document.getElementById('filePrevBtn').onclick = function() {
+    if (!curFile) return;
+    saveFile(curFile, fileEdit.value);
+    previewFrame.srcdoc = fileEdit.value;
+    previewFrame.style.display = 'block';
+    previewFrame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  function isCodeAsk(t) { return /code|function|app|website|html|python|javascript|bug|error|script|api|regex|sql|debug|program/i.test(t); }
+  async function think(prompt, photoDataUrl) {
+    if (isCodeAsk(prompt)) prompt += '\n\n(Put any code in ```language fenced blocks with the language name, one block per file, complete and runnable.)';
+    var sys = 'You are Nova, a helpful phone assistant. Keep replies short (1-4 sentences) unless asked for detail.' + (owner ? ' The owner\'s name is ' + owner + '.' : '');
+    var msgs = [{ role: 'system', content: sys }];
+    history.slice(-12).forEach(function(m) { msgs.push(m); });
+    msgs.push({ role: 'user', content: prompt });
+    if (modeSel.value === 'custom') {
+      var ep = endpointInput.value.trim(), key = keyInput.value.trim(), model = modelInput.value.trim();
+      if (!ep || !key) throw new Error('Add your endpoint + API key under ⚙️ first.');
+      var body = { model: model || 'model', messages: photoDataUrl ? [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', imageUrl: { url: photoDataUrl } }] }] : msgs };
+      var r = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error('API error ' + r.status);
+      var j = await r.json();
+      return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || 'Empty reply.';
+    }
+    var full = sys + '\n\n' + history.slice(-6).map(function(m) { return (m.role === 'user' ? 'User: ' : 'Nova: ') + m.content; }).join('\n') + '\nUser: ' + prompt + '\nNova:';
+    var r2 = await fetch('https://text.pollinations.ai/' + encodeURIComponent(full.slice(0, 3000)));
+    if (!r2.ok) throw new Error('Free brain busy (' + r2.status + ') — try again or add your key under ⚙️.');
+    return (await r2.text()).trim();
+  }
+  function drawURL(prompt) {
+    return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=512&height=512&nologo=true&seed=' + Math.floor(Math.random() * 999999);
+  }
+  async function wiki(title) {
+    var t = encodeURIComponent(title.trim());
+    var r = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro&explaintext&titles=' + t + '&origin=*');
+    var j = await r.json();
+    var pages = (j.query && j.query.pages) || {};
+    var first = pages[Object.keys(pages)[0]];
+    if (!first || first.missing) throw new Error('No Wikipedia page for "' + title + '".');
+    return first.extract + '\n\nhttps://en.wikipedia.org/wiki/' + t;
+  }
+  function notes() { return store.get('notes', []); }
+  function parseReminder(s) {
+    var m = s.match(/remind\w* me to (.+) in (\d+) (second|minute|hour)/);
+    if (!m) return null;
+    var mult = m[3][0] === 's' ? 1000 : m[3][0] === 'm' ? 60000 : 3600000;
+    return { task: m[1], ms: Math.min(parseInt(m[2], 10) * mult, 86400000) };
+  }
+  function fire(t) { say('⏰ Reminder: ' + t); speak('Reminder: ' + t); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
+  function schedule(t, ms) {
+    var all = store.get('reminders', []); all.push({ task: t, due: Date.now() + ms }); store.set('reminders', all);
+    setTimeout(function() { fire(t); }, ms);
+  }
+  (function due() {
+    var all = store.get('reminders', []), now = Date.now(), keep = [];
+    all.forEach(function(r) { if (r.due <= now) setTimeout(function() { fire(r.task); }, 2000); else { keep.push(r); setTimeout(function() { fire(r.task); }, r.due - now); } });
+    store.set('reminders', keep);
+  })();
+  function saveHistory() { store.set('history', history.slice(-30)); }
+  var busy = false;
+  async function send(text, photoFile) {
+    text = (text || '').trim();
+    if (!text && !photoFile || busy) return;
+    busy = true; msg.value = '';
+    you(photoFile ? ('📎 ' + photoFile.name + ' — ' + (text || 'What is in this photo?')) : text);
+    history.push({ role: 'user', content: text });
+    var s = text.toLowerCase().trim();
+    var nm = text.match(/^(?:my name is|call me)\s+([A-Za-z]{2,20})/i);
+    if (nm && !/draw|remind|remember|open|search|look|show|note|what|who/i.test(text)) {
+      owner = nm[1][0].toUpperCase() + nm[1].slice(1).toLowerCase(); store.set('name', owner);
+      var h = 'Nice to meet you, ' + owner + '! I live on your phone now. 🤖';
+      say(h); history.push({ role: 'assistant', content: h }); saveHistory(); speak(h); busy = false; return;
+    }
+    if (photoFile) {
+      if (modeSel.value !== 'custom') { say('Photo questions need your own API key — tap ⚙️ and add one (free from Google AI Studio).'); busy = false; return; }
+      var b = say('Looking…'); b.classList.add('typing'); status('looking…');
+      var reader = new FileReader();
+      reader.onload = async function() {
+        try {
+          var ans = await think(text || 'What is in this photo?', String(reader.result));
+          b.classList.remove('typing'); renderBot(b, ans);
+          history.push({ role: 'assistant', content: ans }); saveHistory(); speak(ans);
+        } catch (e) { b.classList.remove('typing'); b.textContent = 'Could not read it: ' + e; }
+        status('ready'); busy = false;
+      };
+      reader.readAsDataURL(photoFile); return;
+    }
+    if (/what time|time is it/.test(s) && s.length < 40) { var t = 'It is ' + new Date().toLocaleTimeString() + '.'; say(t); speak(t); busy = false; return; }
+    if (s.indexOf('battery') > -1 && s.length < 60) {
+      var bt = 'I cannot read the battery here — try the installed app.';
+      try { if (navigator.getBattery) { var g = await navigator.getBattery(); bt = 'Battery is ' + Math.round(g.level * 100) + '%' + (g.charging ? ' and charging.' : '.'); } } catch (e) {}
+      say(bt); speak(bt); busy = false; return;
+    }
+    if (s.indexOf('vibrate') > -1 && s.length < 60) { try { navigator.vibrate && navigator.vibrate(200); say('Vibrated! 📳'); } catch (e) { say('Vibration not supported here.'); } busy = false; return; }
+    if (s.indexOf('open youtube') > -1) { window.open('https://m.youtube.com', '_blank'); say('Opening YouTube…'); busy = false; return; }
+    if (s.indexOf('open google') > -1) { window.open('https://www.google.com', '_blank'); say('Opening Google…'); busy = false; return; }
+    if (s === 'clear' || s.indexOf('clear chat') > -1) { chat.innerHTML = ''; history = []; saveHistory(); hello(); busy = false; return; }
+    var sm = s.match(/^(?:remember|note|save note|save this)(?: that|:)?\s+(.+)/);
+    if (sm) { var n = notes(); n.push({ text: sm[1], created: new Date().toISOString() }); store.set('notes', n); var c = 'Saved 📝 (' + n.length + ' notes).'; say(c); speak(c); busy = false; return; }
+    if (/^(show|list|read)( my)? notes/.test(s)) {
+      var all = notes();
+      say(all.length ? 'Your notes:\n' + all.map(function(e, i) { return (i + 1) + '. ' + e.text; }).join('\n') : 'No notes yet. Say "remember …" to save one.');
+      busy = false; return;
+    }
+    var dm = s.match(/^(?:forget|delete)(?: note)?\s+(\d+)/);
+    if (dm) { var al = notes(), ix = parseInt(dm[1], 10) - 1; if (al[ix]) { al.splice(ix, 1); store.set('notes', al); say('Deleted note ' + dm[1] + '.'); } else say('Could not find note ' + dm[1] + '.'); busy = false; return; }
+    var pr = parseReminder(s);
+    if (pr) { schedule(pr.task, pr.ms); say('OK, I will remind you ⏰ (saved on your phone).'); busy = false; return; }
+    var dw = text.match(/(?:draw|paint|picture of|photo of|image of)\s+(.+)/i);
+    if (dw) {
+      var b2 = say('🎨 Drawing…'); b2.classList.add('typing'); status('drawing…');
+      var img = new Image(); img.alt = dw[1];
+      img.onload = function() { b2.classList.remove('typing'); b2.textContent = 'Here it is: "' + dw[1] + '"'; b2.appendChild(img); status('ready'); window.scrollTo(0, 999999); };
+      img.onerror = function() { b2.classList.remove('typing'); b2.textContent = 'Drawing failed — try again.'; status('ready'); };
+      img.src = drawURL(dw[1].trim()); busy = false; return;
+    }
+    if (/wikipedia|wiki\b|who is|what is|look up|search for|\bsearch\b|https?:\/\//i.test(s)) {
+      var b3 = say('🔍 Looking that up…'); b3.classList.add('typing'); status('searching…');
+      try {
+        var clean = text.replace(/\s+on\s+wikipedia\s*[?.!]*\s*$/i, '').replace(/[?.!]+$/, '');
+        var wm = clean.match(/wikipedia\s+(?:for|about|on)?\s*(.+)/i) || clean.match(/(?:who is|what is|look up|search for|search)\s+(.+)/i);
+        if (wm) {
+          var ans2 = await wiki(wm[1].replace(/\s+(on|from)\s+wikipedia\s*$/i, ''));
+          b3.classList.remove('typing'); b3.textContent = ans2;
+          history.push({ role: 'assistant', content: ans2.slice(0, 500) }); saveHistory(); speak(ans2);
+        } else {
+          var um = text.match(/https?:\/\/[^\s]+/);
+          if (!um) throw new Error('Tell me what to search.');
+          var ht = await (await fetch(um[0])).text();
+          var tx = ht.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 4000);
+          var sm2 = await think('Summarize in 3 sentences or fewer:\n\n' + tx);
+          b3.classList.remove('typing'); renderBot(b3, sm2);
+          history.push({ role: 'assistant', content: sm2.slice(0, 500) }); saveHistory(); speak(sm2);
+        }
+      } catch (e) { b3.classList.remove('typing'); b3.textContent = 'Lookup failed: ' + e; }
+      status('ready'); busy = false; return;
+    }
+    var b4 = say(''); b4.classList.add('typing'); status('thinking…');
+    try {
+      var ans3 = await think(text);
+      b4.classList.remove('typing'); renderBot(b4, ans3);
+      history.push({ role: 'assistant', content: ans3 }); saveHistory(); speak(ans3);
+    } catch (e) { b4.classList.remove('typing'); b4.textContent = 'Error: ' + e; }
+    status('ready'); busy = false;
+  }
+  function hello() {
+    if (chat.children.length) return;
+    say(owner ? 'Welcome back, ' + owner + '! 🤖 Your files are under </>.' : 'Hi! I am Nova 🤖 — on your phone now. What is your name? (say "my name is …")');
+  }
+  document.getElementById('send').onclick = function() { send(msg.value); };
+  msg.onkeydown = function(e) { if (e.key === 'Enter') send(msg.value); };
+  document.getElementById('chips').onclick = function(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'clearBtn') send('clear chat'); else if (b.dataset.cmd) send(b.dataset.cmd);
+  };
+  var micBtn = document.getElementById('micBtn'), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) micBtn.style.opacity = '0.4';
+  var rec = null, recing = false;
+  micBtn.onclick = function() {
+    if (!SR) { send(msg.value || 'hello'); return; }
+    if (recing) { try { rec.stop(); } catch (e) {} return; }
+    rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = false;
+    recing = true; micBtn.classList.add('rec'); status('listening…');
+    rec.onresult = function(ev) { var t = ev.results[0][0].transcript; msg.value = t; send(t); };
+    rec.onend = rec.onerror = function() { recing = false; micBtn.classList.remove('rec'); status('ready'); };
+    try { rec.start(); } catch (e) { recing = false; micBtn.classList.remove('rec'); }
+  };
+  var photo = document.getElementById('photo');
+  document.getElementById('clipBtn').onclick = function() { photo.click(); };
+  photo.onchange = function() { var f = photo.files && photo.files[0]; if (f) send(msg.value.trim(), f); photo.value = ''; msg.value = ''; };
+  hello();
+})();
+</script>
+</body>
+</html>
